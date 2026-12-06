@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inkwell — Notes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Inkwell">
+<meta name="theme-color" content="#f2ede3">
+<meta name="description" content="A handwritten notebook for iPad and Apple Pencil.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-1024.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ── Library ───────────────────────────────────────────── -->
+  <section id="library" class="view">
+    <header class="library-head">
+      <div>
+        <h1>Inkwell</h1>
+        <p class="sub">Handwritten notes</p>
+      </div>
+      <button id="newBtn" class="primary-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New note
+      </button>
+    </header>
+
+    <div id="noteGrid" class="note-grid"></div>
+
+    <div id="emptyState" class="empty" hidden>
+      <div class="empty-art" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <rect x="22" y="12" width="76" height="96" rx="6" fill="#fffdf7" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M34 38h52M34 54h52M34 70h34" stroke="currentColor" stroke-width="1.4" opacity=".28" stroke-linecap="round"/>
+          <path d="M38 88c8-10 14-2 20-8s9 4 16-3" fill="none" stroke="#b8503a" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h2>Your notebook is empty</h2>
+      <p>Make a page and start writing with your Apple Pencil.</p>
+      <button id="newBtn2" class="primary-btn" type="button">Create first note</button>
+    </div>
+  </section>
+
+  <!-- ── Editor ────────────────────────────────────────────── -->
+  <section id="editor" class="view hidden">
+    <header class="topbar">
+      <button id="backBtn" class="icon-btn back" type="button" aria-label="Back to notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <span>Notes</span>
+      </button>
+
+      <input id="titleInput" class="title-input" type="text" placeholder="Untitled note"
+             autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-label="Note title">
+
+      <div class="top-actions">
+        <button id="undoBtn" class="icon-btn" type="button" aria-label="Undo" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H9"/></svg>
+        </button>
+        <button id="redoBtn" class="icon-btn" type="button" aria-label="Redo" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10.5a5.5 5.5 0 0 0 0 11H15"/></svg>
+        </button>
+        <button id="menuBtn" class="icon-btn" type="button" aria-label="Note options">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="dots"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="page" aria-label="Note page"></canvas>
+    </div>
+
+    <div id="toolbar" class="toolbar" role="toolbar" aria-label="Drawing tools">
+      <div class="tbar-row">
+        <button class="tool" data-tool="pen" type="button" aria-pressed="true" aria-label="Pen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l3.6-.9L20 6.7a2.1 2.1 0 0 0-3-3L5.4 15.9l-.9 3.6z"/><path d="M13.8 6.2l3.9 3.9"/></svg>
+        </button>
+        <button class="tool" data-tool="highlighter" type="button" aria-pressed="false" aria-label="Highlighter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 15.5l-1.2 4 4-1.2 8.4-8.4-2.8-2.8-8.4 8.4z"/><path d="M13.6 4.6l2.9 2.9"/><path d="M4 21h6"/></svg>
+        </button>
+        <button class="tool" data-tool="eraser" type="button" aria-pressed="false" aria-label="Eraser">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 17.4L4.3 14a1.7 1.7 0 0 1 0-2.4l7.3-7.3a1.7 1.7 0 0 1 2.4 0l3.9 3.9a1.7 1.7 0 0 1 0 2.4l-6.9 6.9z"/><path d="M9.4 8.6l6.1 6.1"/><path d="M8 20h12"/></svg>
+        </button>
+        <div class="divider"></div>
+        <div id="sizes" class="sizes">
+          <button data-size="4" type="button" aria-label="Fine stroke" aria-pressed="false"><i style="width:4px;height:4px"></i></button>
+          <button data-size="7" type="button" aria-label="Medium stroke" aria-pressed="true"><i style="width:7px;height:7px"></i></button>
+          <button data-size="12" type="button" aria-label="Bold stroke" aria-pressed="false"><i style="width:11px;height:11px"></i></button>
+        </div>
+      </div>
+      <div class="tbar-row colors-row">
+        <div id="colors" class="colors"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Toast ─────────────────────────────────────────────── -->
+  <div id="hint" class="hint" role="status" aria-live="polite"></div>
+
+  <!-- ── Options sheet ─────────────────────────────────────── -->
+  <div id="sheetBackdrop" class="sheet-backdrop hidden" hidden></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="Note options" inert>
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2>Page options</h2>
+      <button id="menuClose" class="icon-btn" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="sheet-section">
+      <span class="sheet-label">Paper</span>
+      <div id="paperSeg" class="segmented">
+        <button data-paper="lined" type="button" aria-pressed="true">Lined</button>
+        <button data-paper="grid" type="button" aria-pressed="false">Grid</button>
+        <button data-paper="blank" type="button" aria-pressed="false">Blank</button>
+      </div>
+    </div>
+
+    <label class="sheet-row">
+      <span>
+        <strong>Apple Pencil only</strong>
+        <em>Ignore fingers so your palm doesn't draw</em>
+      </span>
+      <input id="pencilToggle" class="switch" type="checkbox">
+    </label>
+
+    <div class="sheet-actions">
+      <button id="exportBtn" class="sheet-btn" type="button">Export as image</button>
+      <button id="clearBtn" class="sheet-btn" type="button">Clear page</button>
+      <button id="deleteBtn" class="sheet-btn danger" type="button">Delete note</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

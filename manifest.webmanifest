@@ -1,0 +1,19 @@
+{
+  "name": "Inkwell — Handwritten Notes",
+  "short_name": "Inkwell",
+  "description": "A handwritten notebook for iPad and Apple Pencil.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2ede3",
+  "theme_color": "#f2ede3",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
