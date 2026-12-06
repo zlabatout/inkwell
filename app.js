@@ -2165,8 +2165,8 @@ document.getElementById('toolbar').addEventListener('click', (e) => {
   if (t) {
     const tool = t.dataset.tool;
     if (S.tool === tool) {
-      // Tapping the tool that is already on opens its settings; the pen opens
-      // its colour instead.
+      // Tapping the tool that is already on opens its own settings, so the pen
+      // colour is reached from the toolbar without hunting for the dot.
       if (tool === 'pen') { closeToolOpts(); openStyle(); }
       else toggleToolOpts();
     } else {
