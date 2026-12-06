@@ -215,6 +215,27 @@
     </div>
   </div>
 
+  <!-- ── Note actions (long-press in the library) ──────────── -->
+  <div id="noteMenuBackdrop" class="sheet-backdrop hidden" hidden></div>
+  <div id="noteMenu" class="sheet menu-sheet" role="dialog" aria-modal="true" aria-label="Note actions" inert>
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div id="noteMenuName" class="menu-name"></div>
+    <button id="noteDownload" class="sheet-btn" type="button">Download pages as PNG</button>
+    <button id="noteDelete" class="sheet-btn danger" type="button">Delete note</button>
+    <button id="noteCancel" class="sheet-btn" type="button">Cancel</button>
+  </div>
+
+  <!-- ── Confirm dialog ────────────────────────────────────── -->
+  <div id="confirmBackdrop" class="modal-backdrop hidden" hidden></div>
+  <div id="confirmDialog" class="modal hidden" role="alertdialog" aria-modal="true" aria-label="Confirm" hidden inert>
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmText"></p>
+    <div class="modal-actions">
+      <button id="confirmNo" class="sheet-btn" type="button">Cancel</button>
+      <button id="confirmYes" class="sheet-btn danger" type="button">Delete</button>
+    </div>
+  </div>
+
   <!-- ── Page overview ─────────────────────────────────────── -->
   <div id="overview" class="overview hidden" role="dialog" aria-modal="true" aria-label="All pages" hidden>
     <header class="ov-head">

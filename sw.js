@@ -1,5 +1,5 @@
 /* Inkwell — offline cache. Network first so updates show up, cache as fallback. */
-const CACHE = 'inkwell-v3';
+const CACHE = 'inkwell-v4';
 const CORE = [
   './',
   './index.html',

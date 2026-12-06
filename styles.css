@@ -31,13 +31,26 @@ html[data-theme="dark"] {
   --accent-ink: #1a0f0c;
   --toolbar: rgba(26, 28, 33, 0.92);
   --toolbar-line: rgba(255, 255, 255, 0.09);
-  --canvas-bg: #0b0c0e;
+  --canvas-bg: #23252a;
   --sheet-bg: #1b1e23;
   --press: rgba(255, 255, 255, 0.09);
   --shadow: 0 20px 46px rgba(0, 0, 0, 0.55);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+/* Nothing in the app is selectable text: a long press or a drag must never turn
+   the canvas or a page thumbnail into a text selection. */
+*, *::before, *::after {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 
 html, body {
   margin: 0;
@@ -138,7 +151,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   padding: 10px 10px 128px;
   overflow: hidden;
 }
-#page { display: block; margin: 0 auto; touch-action: none; background: transparent; box-shadow: 0 10px 34px rgba(30, 24, 14, 0.18); border-radius: 3px; }
+#page { display: block; margin: 0 auto; touch-action: none; background: transparent; box-shadow: 0 10px 34px rgba(30, 24, 14, 0.18); border-radius: 3px; -webkit-user-drag: none; cursor: crosshair; }
 
 .zoom-badge {
   position: absolute; right: 16px; top: 14px;
@@ -250,6 +263,31 @@ input[type="range"]::-webkit-slider-thumb {
 .sheet-btn:active { background: var(--press); }
 .sheet-btn.danger { color: #c8402f; border-color: rgba(200, 64, 47, 0.32); }
 
+.menu-sheet { display: grid; gap: 8px; }
+.menu-name {
+  padding: 2px 4px 12px; text-align: center; font: 600 16px/1.3 inherit; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ── Confirm dialog ──────────────────────────────────────── */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 40; background: rgba(12, 10, 6, 0.5);
+  opacity: 0; transition: opacity 0.18s;
+}
+.modal-backdrop:not(.hidden) { opacity: 1; }
+.modal {
+  position: fixed; left: 50%; top: 50%; z-index: 41;
+  width: min(360px, calc(100vw - 44px));
+  padding: 22px 20px 16px; border-radius: 20px;
+  background: var(--sheet-bg); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  opacity: 0; transform: translate(-50%, -46%) scale(0.96);
+  transition: opacity 0.18s, transform 0.18s;
+}
+.modal.open { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.modal h2 { margin: 0 0 8px; font-size: 18px; }
+.modal p { margin: 0 0 18px; color: var(--ink-soft); font-size: 14px; line-height: 1.45; }
+.modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
 /* ── Colour picker ───────────────────────────────────────── */
 .picker-row { display: flex; gap: 18px; align-items: flex-start; padding: 8px 0 4px; }
 .wheel-wrap { position: relative; width: 240px; height: 240px; flex: none; }
@@ -300,7 +338,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .ov-page.selected { border-color: var(--accent); }
 .ov-page.current::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px rgba(184, 80, 58, 0.55); }
-.ov-page.dragging { opacity: 0.55; transform: scale(0.96); }
+.ov-page.dragging { opacity: 0.55; transform: scale(1.04); pointer-events: none; box-shadow: 0 12px 26px rgba(0, 0, 0, 0.28); border-color: var(--accent); }
 .ov-check {
   position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%;
   background: rgba(255,255,255,0.85); box-shadow: 0 1px 3px rgba(0,0,0,0.3);
