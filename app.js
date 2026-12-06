@@ -103,7 +103,7 @@ const S = {
     pen: { h: 220, s: 0.05, v: 0.11, w: 6, a: 1 },
     highlighter: { h: 47, s: 0.72, v: 1, w: 26, a: 0.35 },
     eraser: { mode: 'circle', size: 34 },
-    laser: { seconds: 1.4, size: 22 },
+    laser: { seconds: 1.4, size: 7 },
     lasso: { mode: 'free' }
   },
   pencilOnly: lsGet(LS_PENCIL) !== '0',
@@ -119,6 +119,12 @@ const S = {
   laserStrokes: [],
   laserDrawing: false,
   laserFadeAt: 0,
+  penId: null,
+  strokeT0: 0,
+  strokePage: 0,
+  lastTap: null,
+  eraseTapPt: null,
+  camAnim: 0,
   pointers: new Map(),
   gesture: null,
   fingerNav: null,
@@ -246,6 +252,7 @@ function openNote(id) {
   S.redo = [];
   S.live = null;
   S.sel = null;
+  S.lastTap = null;
   S.pageIndex = 0;
   S.laserStrokes = [];
   S.laserDrawing = false;
@@ -272,7 +279,9 @@ function closeNote() {
   S.currentId = null;
   S.live = null;
   S.sel = null;
+  S.lastTap = null;
   editorEl.classList.add('hidden');
+  syncSelBar();
   libraryEl.classList.remove('hidden');
   closeSheet();
   closeStyle();
@@ -280,6 +289,16 @@ function closeNote() {
 }
 
 /* ── Camera & canvas layout ───────────────────────────────── */
+let selBarShown = false;
+function syncSelBar() {
+  const el = $('#selBar');
+  if (!el) return;
+  const want = !!S.sel && !editorEl.classList.contains('hidden');
+  if (want === selBarShown) return;
+  selBarShown = want;
+  el.hidden = !want;
+  el.classList.toggle('hidden', !want);
+}
 function layoutCanvas() {
   if (editorEl.classList.contains('hidden')) return;
   const cs = getComputedStyle(wrap);
@@ -411,7 +430,7 @@ function pointWidth(stroke, p) {
   const base = stroke.size;
   if (stroke.tool === 'highlighter') return base;
   const pr = p && typeof p.p === 'number' ? p.p : 0.5;
-  return Math.max(base * 0.28, base * (0.34 + 0.96 * pr));
+  return Math.max(base * 0.4, base * (0.45 + 0.72 * pr));
 }
 function drawDot(g, stroke, pt) {
   const w = pointWidth(stroke, pt);
@@ -420,7 +439,8 @@ function drawDot(g, stroke, pt) {
   g.fill();
 }
 function drawSegment(g, a, b, c, stroke) {
-  g.lineWidth = pointWidth(stroke, b);
+  // Averaged pressure keeps the width changing gradually instead of per sample.
+  g.lineWidth = pointWidth(stroke, { p: ((a.p || 0.5) + (b.p || 0.5) + (c.p || 0.5)) / 3 });
   g.beginPath();
   g.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2);
   g.quadraticCurveTo(b.x, b.y, (b.x + c.x) / 2, (b.y + c.y) / 2);
@@ -512,7 +532,6 @@ function redraw() {
     if (y0 > bottom + 40 || y0 + PH < top - 40) continue;
     drawPage(ctx, note.pages[i], i, note.paper || 'lined');
   }
-  if (S.live) renderStroke(ctx, S.live);
   drawOverlay();
 }
 
@@ -532,14 +551,15 @@ function drawOverlay() {
     octx.fillStyle = '#e2432f';
     octx.lineCap = 'round';
     octx.lineJoin = 'round';
-    octx.lineWidth = Math.max(4, S.style.laser.size);
+    const lw = clamp(S.style.laser.size, 1.5, 40);
+    octx.lineWidth = lw;
     octx.shadowColor = 'rgba(226, 67, 47, 0.9)';
-    octx.shadowBlur = 14;
+    octx.shadowBlur = clamp(lw * 1.1, 3, 18);
     for (const trail of S.laserStrokes) {
       if (!trail.length) continue;
       if (trail.length === 1) {
         octx.beginPath();
-        octx.arc(trail[0].x, trail[0].y, Math.max(3, S.style.laser.size / 2), 0, Math.PI * 2);
+        octx.arc(trail[0].x, trail[0].y, Math.max(1.2, lw / 2), 0, Math.PI * 2);
         octx.fill();
         continue;
       }
@@ -551,12 +571,21 @@ function drawOverlay() {
     octx.restore();
   }
 
+  // Wet ink: the whole path is redrawn on every move, so the line stays smooth
+  // instead of carrying the seams of segment-by-segment drawing.
+  if (S.live) {
+    octx.save();
+    applyCam(octx);
+    renderStroke(octx, S.live);
+    octx.restore();
+  }
+
   // Eraser ring
   if (S.eraserRing) {
     const r = (S.tool === 'eraser' && S.style.eraser.mode === 'circle')
       ? S.style.eraser.size * S.cam.scale : 14;
     octx.save();
-    octx.strokeStyle = 'rgba(20,20,20,0.55)';
+    octx.strokeStyle = S.theme === 'dark' ? 'rgba(255,255,255,0.82)' : 'rgba(20,20,20,0.55)';
     octx.lineWidth = 1.4;
     octx.beginPath(); octx.arc(S.eraserRing.x, S.eraserRing.y, Math.max(3, r), 0, Math.PI * 2); octx.stroke();
     octx.restore();
@@ -607,6 +636,7 @@ function drawOverlay() {
       octx.restore();
     }
   }
+  syncSelBar();
 }
 
 /* ── Thumbnails ───────────────────────────────────────────── */
@@ -654,6 +684,7 @@ function undo() {
   n.pages = S.undo.pop();
   n.updatedAt = Date.now();
   S.sel = null;
+  S.lastTap = null;
   S.pageIndex = clamp(S.pageIndex, 0, n.pages.length - 1);
   updatePageLabel();
   redraw();
@@ -667,6 +698,7 @@ function redo() {
   n.pages = S.redo.pop();
   n.updatedAt = Date.now();
   S.sel = null;
+  S.lastTap = null;
   S.pageIndex = clamp(S.pageIndex, 0, n.pages.length - 1);
   updatePageLabel();
   redraw();
@@ -825,6 +857,7 @@ function coalesced(e) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  closeToolOpts();
   if (e.pointerType === 'touch') {
     S.pointers.set(e.pointerId, {
       x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY,
@@ -853,9 +886,9 @@ canvas.addEventListener('pointermove', (e) => {
   }
   e.preventDefault();
   if (S.lassoDrag) { moveLasso(e); return; }
-  if (S.live && S.pointerId === e.pointerId) { extendLive(e); return; }
-  if (S.erasing && S.pointerId === e.pointerId) { continueErase(e); return; }
-  if (S.tool === 'laser' && S.pointerId === e.pointerId) { addLaser(e); return; }
+  if (S.live && S.penId === e.pointerId) { extendLive(e); return; }
+  if (S.erasing && S.penId === e.pointerId) { continueErase(e); return; }
+  if (S.tool === 'laser' && S.penId === e.pointerId) { addLaser(e); return; }
 }, { passive: false });
 
 canvas.addEventListener('pointerup', endPointer);
@@ -868,12 +901,12 @@ function endPointer(e) {
     if (S.pointers.size === 0 && S.fingerNav) { endFingerNav(); return; }
     return;
   }
-  if (S.lassoDrag) { endLasso(); S.pointerId = null; try { canvas.releasePointerCapture(e.pointerId); } catch (err) {} return; }
-  if (S.pointerId !== e.pointerId) return;
+  if (S.lassoDrag) { endLasso(); S.penId = null; try { canvas.releasePointerCapture(e.pointerId); } catch (err) {} return; }
+  if (S.penId !== e.pointerId) return;
   if (S.live) finishStroke();
   else if (S.erasing) finishErase();
   else if (S.tool === 'laser') finishLaser();
-  S.pointerId = null;
+  S.penId = null;
   try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
 }
 
@@ -892,10 +925,14 @@ function startDraw(e) {
   if (!note) return;
   e.preventDefault();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  S.pointerId = e.pointerId;
+  S.penId = e.pointerId;
+  stopFling();
   const pt = evPoint(e);
+  S.strokeT0 = performance.now();
+  S.eraseTapPt = pt;
   if (S.tool !== 'laser') beginAction();
   S.pageIndex = pageAtWorldY(pt.y);
+  S.strokePage = S.pageIndex;
   updatePageLabel();
 
   if (S.tool === 'laser') { S.laserDrawing = false; S.laserFadeAt = 0; addLaser(e); return; }
@@ -914,7 +951,6 @@ function startDraw(e) {
   }
 
   const st = S.style[S.tool === 'highlighter' ? 'highlighter' : 'pen'];
-  S.pageIndex = pageAtWorldY(pt.y);
   S.live = {
     id: newId(),
     tool: S.tool === 'highlighter' ? 'highlighter' : 'pen',
@@ -923,53 +959,80 @@ function startDraw(e) {
     alpha: S.tool === 'highlighter' ? S.style.highlighter.a : 1,
     points: [pt]
   };
-  if (S.live.tool === 'highlighter') { scheduleRedraw(); return; }
-  applyCam(ctx);
-  ctx.save();
-  ctx.strokeStyle = S.live.color;
-  ctx.fillStyle = S.live.color;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.globalAlpha = S.live.alpha;
-  drawDot(ctx, S.live, pt);
-  ctx.restore();
+  drawOverlay();
 }
 
 function extendLive(e) {
-  const evs = coalesced(e);
-  for (const ev of evs) {
-    const p = evPoint(ev);
-    const pts = S.live.points;
+  const pts = S.live.points;
+  let added = false;
+  for (const ev of coalesced(e)) {
+    const raw = evPoint(ev);
     const last = pts[pts.length - 1];
-    if (Math.hypot(p.x - last.x, p.y - last.y) < 0.8) continue;
-    pts.push(p);
-    if (S.live.tool === 'highlighter') continue;
-    applyCam(ctx);
-    const n = pts.length;
-    ctx.save();
-    ctx.strokeStyle = S.live.color;
-    ctx.fillStyle = S.live.color;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.globalAlpha = S.live.alpha;
-    if (n === 2) drawLine(ctx, pts[0], pts[1], S.live);
-    else drawSegment(ctx, pts[n - 3], pts[n - 2], pts[n - 1], S.live);
-    ctx.restore();
+    const dx = raw.x - last.x, dy = raw.y - last.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.6) continue;
+    // Fast Pencil moves leave gaps between samples: fill them in so the curve
+    // stays round, and low-pass the pressure so the width does not jump.
+    const steps = d > 10 ? Math.min(10, Math.ceil(d / 7)) : 1;
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      pts.push({
+        x: last.x + dx * t,
+        y: last.y + dy * t,
+        p: last.p + (raw.p - last.p) * t
+      });
+    }
+    added = true;
   }
-  // Highlighters are drawn as one path so the wet ink never shows overlapping blobs.
-  if (S.live && S.live.tool === 'highlighter') scheduleRedraw();
+  if (added) drawOverlay();
 }
 
 function finishStroke() {
   const note = cur();
   const stroke = S.live;
+  const before = S.actionBefore;
   S.live = null;
   if (!note || !stroke) return;
-  const page = note.pages[clamp(pageAtWorldY(stroke.points[0].y), 0, note.pages.length - 1)];
+  const page = note.pages[clamp(S.strokePage, 0, note.pages.length - 1)];
 
   page.strokes.push(stroke);
   note.updatedAt = Date.now();
   endAction();
+
+  // A quick double tap on the page swaps pen and eraser. The dot each tap leaves
+  // is taken back, so the gesture never marks the paper.
+  const now = performance.now();
+  const pts = stroke.points;
+  let spread = 0;
+  for (const p of pts) spread = Math.max(spread, Math.hypot(p.x - pts[0].x, p.y - pts[0].y));
+  const isTap = now - S.strokeT0 < 320 && spread < 9;
+  if (stroke.tool === 'pen' && isTap) {
+    const lt = S.lastTap;
+    if (lt && lt.tool === 'pen' && now - lt.t < 420 &&
+        Math.hypot(lt.x - pts[0].x, lt.y - pts[0].y) < 34) {
+      S.lastTap = null;
+      if (lt.pages) note.pages = deep(lt.pages);
+      S.undo.pop();
+      S.undo.pop();
+      syncHistory();
+      togglePenEraser();
+      scheduleSave();
+      redraw();
+      return;
+    }
+    S.lastTap = { t: now, tool: 'pen', x: pts[0].x, y: pts[0].y, pages: before ? deep(before) : null };
+  } else {
+    S.lastTap = null;
+  }
+
   redraw();
   scheduleSave();
+}
+
+function togglePenEraser() {
+  const next = S.tool === 'pen' ? 'eraser' : 'pen';
+  setTool(next);
+  showHint(next === 'eraser' ? 'Double tap — eraser' : 'Double tap — pen');
 }
 
 function continueErase(e) {
@@ -987,8 +1050,27 @@ function continueErase(e) {
 function finishErase() {
   S.erasing = false;
   S.eraserRing = null;
-  if (S.erased) { endAction(); scheduleSave(); } else { S.actionBefore = null; }
+  const erased = S.erased;
   S.erased = false;
+  if (erased) {
+    endAction();
+    scheduleSave();
+  } else {
+    S.actionBefore = null;
+    // An empty eraser tap counts toward the double tap that brings the pen back.
+    const now = performance.now();
+    const pt = S.eraseTapPt;
+    if (pt && now - S.strokeT0 < 320) {
+      const lt = S.lastTap;
+      if (lt && lt.tool === 'eraser' && now - lt.t < 420 &&
+          Math.hypot(lt.x - pt.x, lt.y - pt.y) < 34) {
+        S.lastTap = null;
+        togglePenEraser();
+      } else {
+        S.lastTap = { t: now, tool: 'eraser', x: pt.x, y: pt.y, pages: null };
+      }
+    }
+  }
   redraw();
 }
 
@@ -1031,7 +1113,7 @@ function lassoDown(e) {
   if (!note) return;
   e.preventDefault();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  S.pointerId = e.pointerId;
+  S.penId = e.pointerId;
   const pt = evPoint(e);
 
   // grab a handle of the current selection
@@ -1147,7 +1229,8 @@ function endLasso() {
 
 /* ── Multi-touch gestures ─────────────────────────────────── */
 function startGesture() {
-  if (S.live) { S.live = null; S.actionBefore = null; }
+  // A palm touching down next to the Pencil must never throw the word away.
+  if (S.live) { finishStroke(); return; }
   if (S.fingerNav) { S.fingerNav = null; }
   const pts = [...S.pointers.values()];
   const a = pts[0], b = pts[1];
@@ -1201,18 +1284,73 @@ function endGesture() {
   }
 }
 
-/* one-finger pan / pull-to-add-page */
+function camTargetForPage(i) {
+  const n = cur();
+  if (!n) return -60;
+  const totalH = worldHeight(n.pages.length);
+  const maxY = Math.max(0, totalH - S.view.h / S.cam.scale) + 60;
+  return clamp(pageTop(i) - 8, -60, Math.max(-60, maxY));
+}
+
+function animateCameraTo(y, ms) {
+  cancelAnimationFrame(S.camAnim);
+  const y0 = S.cam.y;
+  const t0 = performance.now();
+  const dur = ms || 380;
+  const step = (now) => {
+    const k = clamp((now - t0) / dur, 0, 1);
+    const ease = 1 - Math.pow(1 - k, 3);
+    S.cam.y = y0 + (y - y0) * ease;
+    clampCam();
+    redraw();
+    if (k < 1) S.camAnim = requestAnimationFrame(step);
+  };
+  S.camAnim = requestAnimationFrame(step);
+}
+
+/* one-finger pan with glide (momentum), and a deliberate pull for a new page */
+let fling = null;
+let flingRAF = 0;
+
+function stopFling() {
+  fling = null;
+  if (flingRAF) { cancelAnimationFrame(flingRAF); flingRAF = 0; }
+}
+function startFling(vx, vy) {
+  fling = { vx, vy, last: performance.now() };
+  if (!flingRAF) flingRAF = requestAnimationFrame(flingTick);
+}
+function flingTick(now) {
+  flingRAF = 0;
+  if (!fling) return;
+  const dt = Math.min(64, now - fling.last);
+  fling.last = now;
+  const bx = S.cam.x, by = S.cam.y;
+  S.cam.x -= (fling.vx * dt) / S.cam.scale;
+  S.cam.y -= (fling.vy * dt) / S.cam.scale;
+  clampCam();
+  const hitEdge = Math.abs(S.cam.x - bx) < 0.05 && Math.abs(S.cam.y - by) < 0.05;
+  scheduleRedraw();
+  const decay = Math.exp(-dt / 300);
+  fling.vx *= decay;
+  fling.vy *= decay;
+  if (hitEdge || Math.hypot(fling.vx, fling.vy) < 0.03) { fling = null; return; }
+  flingRAF = requestAnimationFrame(flingTick);
+}
+
 function startFingerNav(e) {
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  S.pointerId = e.pointerId;
+  stopFling();
+  cancelAnimationFrame(S.camAnim);
   const rect = canvas.getBoundingClientRect();
   S.fingerNav = {
     id: e.pointerId,
     sx: e.clientX, sy: e.clientY,
     cx: S.cam.x, cy: S.cam.y,
     atBottom: atBottomOfDoc(),
-    nearBottom: (e.clientY - rect.top) > S.view.h * 0.5,
-    pulled: 0
+    nearBottom: (e.clientY - rect.top) > S.view.h * 0.45,
+    pulled: 0,
+    samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }]
   };
 }
 function atBottomOfDoc() {
@@ -1224,16 +1362,26 @@ function atBottomOfDoc() {
 }
 function moveFingerNav(e) {
   const f = S.fingerNav;
+  if (!f) return;
   const dx = e.clientX - f.sx;
   const dy = e.clientY - f.sy;
+  const now = performance.now();
+  f.samples.push({ t: now, x: e.clientX, y: e.clientY });
+  while (f.samples.length > 2 && now - f.samples[0].t > 120) f.samples.shift();
+
   if (f.atBottom && f.nearBottom && dy < -6 && Math.abs(dy) > Math.abs(dx) * 1.4) {
-    f.pulled = Math.max(f.pulled, -dy);
-    cueEl.classList.toggle('show', f.pulled > 20);
-    if (f.pulled > 90) {
+    const raw = -dy;
+    // Deliberate pull: the first stretch follows the finger, then it resists, so
+    // a stray swipe can never add a page by accident.
+    const eff = raw < 80 ? raw : 80 + (raw - 80) * 0.45;
+    f.pulled = Math.max(f.pulled, eff);
+    cueEl.classList.toggle('show', f.pulled > 26);
+    cueEl.textContent = f.pulled > 130 ? '↑ Release to add a page' : '↑ Pull further for a new page';
+    if (f.pulled > 175) {
       cueEl.classList.remove('show');
       f.pulled = 0;
       f.atBottom = false;
-      addPage(true);
+      addPage(true, true);
     }
     return;
   }
@@ -1246,7 +1394,16 @@ function moveFingerNav(e) {
 }
 function endFingerNav() {
   cueEl.classList.remove('show');
+  cueEl.textContent = '↑ Pull up for a new page';
+  const f = S.fingerNav;
   S.fingerNav = null;
+  if (f && f.samples.length > 1) {
+    const s = f.samples;
+    const first = s[0], last = s[s.length - 1];
+    const dt = Math.max(1, last.t - first.t);
+    // A flick carries on: how fast it keeps going follows the glide speed.
+    startFling((last.x - first.x) / dt, (last.y - first.y) / dt);
+  }
   S.pageIndex = pageAtWorldY(S.cam.y + 10);
   updatePageLabel();
 }
@@ -1258,7 +1415,7 @@ function setTool(tool) {
     b.setAttribute('aria-pressed', b.dataset.tool === tool ? 'true' : 'false');
   });
   if (tool !== 'lasso') S.sel = null;
-  syncToolOpts();
+  closeToolOpts();
   syncColorDot();
   drawOverlay();
 }
@@ -1273,16 +1430,15 @@ function syncColorDot() {
 function syncToolOpts() {
   const t = S.tool;
   let html = '';
-  if (t === 'pen' || t === 'highlighter') {
-    const st = S.style[t];
+  if (t === 'highlighter') {
+    const st = S.style.highlighter;
     html += `<label class="slider-row"><span>Width</span>
-      <input type="range" min="1" max="30" step="0.5" value="${st.w}" data-opt="w">
-      <output>${st.w}</output></label>`;
-    if (t === 'highlighter') {
-      html += `<label class="slider-row"><span>Opacity</span>
-        <input type="range" min="2" max="100" step="1" value="${Math.round(st.a * 100)}" data-opt="a">
-        <output>${Math.round(st.a * 100)}%</output></label>`;
-    }
+      <input type="range" min="6" max="48" step="1" value="${st.w}" data-opt="w">
+      <output>${Math.round(st.w)}</output></label>
+      <label class="slider-row"><span>Opacity</span>
+      <input type="range" min="2" max="100" step="1" value="${Math.round(st.a * 100)}" data-opt="a">
+      <output>${Math.round(st.a * 100)}%</output></label>
+      <button type="button" class="opt-btn" data-opt="colour">Colour</button>`;
   } else if (t === 'eraser') {
     html += `<div class="seg">
         <button type="button" data-eraser="stroke" aria-pressed="${S.style.eraser.mode === 'stroke'}">Whole stroke</button>
@@ -1292,19 +1448,32 @@ function syncToolOpts() {
         <input type="range" min="8" max="120" step="2" value="${S.style.eraser.size}" data-opt="esize">
         <output>${Math.round(S.style.eraser.size)}</output></label>`;
   } else if (t === 'laser') {
-    html += `<label class="slider-row"><span>Fade</span>
-      <input type="range" min="0.1" max="15" step="0.1" value="${S.style.laser.seconds}" data-opt="laser">
-      <output>${S.style.laser.seconds.toFixed(1)}s</output></label>`;
+    html += `<label class="slider-row"><span>Width</span>
+        <input type="range" min="2" max="30" step="1" value="${S.style.laser.size}" data-opt="lsize">
+        <output>${Math.round(S.style.laser.size)}</output></label>
+      <label class="slider-row"><span>Fade</span>
+        <input type="range" min="0.1" max="15" step="0.1" value="${S.style.laser.seconds}" data-opt="laser">
+        <output>${S.style.laser.seconds.toFixed(1)}s</output></label>`;
   } else if (t === 'lasso') {
     html += `<div class="seg">
         <button type="button" data-lasso="free" aria-pressed="${S.style.lasso.mode === 'free'}">Freeform</button>
         <button type="button" data-lasso="rect" aria-pressed="${S.style.lasso.mode === 'rect'}">Rectangle</button>
-      </div>
-      <div style="flex:1"></div>
-      <button type="button" class="ov-btn" data-selact="dup" ${S.sel ? '' : 'disabled'} style="max-width:104px;padding:9px 6px">Duplicate</button>
-      <button type="button" class="ov-btn danger" data-selact="del" ${S.sel ? '' : 'disabled'} style="max-width:88px;padding:9px 6px">Delete</button>`;
+      </div>`;
   }
   toolOpts.innerHTML = html;
+}
+
+function openToolOpts() {
+  syncToolOpts();
+  toolOpts.classList.add('open');
+}
+function closeToolOpts() {
+  toolOpts.classList.remove('open');
+  toolOpts.innerHTML = '';
+}
+function toggleToolOpts() {
+  if (toolOpts.classList.contains('open')) closeToolOpts();
+  else openToolOpts();
 }
 
 toolOpts.addEventListener('input', (e) => {
@@ -1315,6 +1484,7 @@ toolOpts.addEventListener('input', (e) => {
   if (opt === 'w') { S.style[S.tool === 'highlighter' ? 'highlighter' : 'pen'].w = v; }
   else if (opt === 'a') { S.style.highlighter.a = v / 100; }
   else if (opt === 'esize') { S.style.eraser.size = v; }
+  else if (opt === 'lsize') { S.style.laser.size = v; }
   else if (opt === 'laser') { S.style.laser.seconds = v; }
   const out = el.parentElement.querySelector('output');
   if (out) {
@@ -1327,6 +1497,7 @@ toolOpts.addEventListener('input', (e) => {
 });
 
 toolOpts.addEventListener('click', (e) => {
+  if (e.target.closest('[data-opt="colour"]')) { closeToolOpts(); openStyle(); return; }
   const eb = e.target.closest('[data-eraser]');
   if (eb) { S.style.eraser.mode = eb.dataset.eraser; syncToolOpts(); return; }
   const lb = e.target.closest('[data-lasso]');
@@ -1356,7 +1527,7 @@ function selectionAction(kind) {
 }
 
 /* ── Pages ────────────────────────────────────────────────── */
-function addPage(afterCurrent) {
+function addPage(afterCurrent, animate) {
   const note = cur();
   if (!note) return;
   beginAction();
@@ -1366,11 +1537,10 @@ function addPage(afterCurrent) {
   endAction();
   S.pageIndex = at;
   scheduleSave();
-  layoutCanvas();
-  S.cam.y = pageTop(at) - 8;
-  clampCam();
   updatePageLabel();
-  redraw();
+  const target = camTargetForPage(at);
+  if (animate) animateCameraTo(target, 460);
+  else { S.cam.y = target; clampCam(); redraw(); }
 }
 
 /* ── Library ──────────────────────────────────────────────── */
@@ -1992,9 +2162,26 @@ function applyTheme(theme) {
 /* ── UI wiring ────────────────────────────────────────────── */
 document.getElementById('toolbar').addEventListener('click', (e) => {
   const t = e.target.closest('[data-tool]');
-  if (t) { setTool(t.dataset.tool); return; }
-  if (e.target.closest('#colorBtn')) { openStyle(); return; }
-  if (e.target.closest('#sizeBtn')) { openStyle(); return; }
+  if (t) {
+    const tool = t.dataset.tool;
+    if (S.tool === tool) {
+      // Tapping the tool that is already on opens its settings; the pen opens
+      // its colour instead.
+      if (tool === 'pen') { closeToolOpts(); openStyle(); }
+      else toggleToolOpts();
+    } else {
+      closeToolOpts();
+      setTool(tool);
+    }
+    return;
+  }
+  if (e.target.closest('#colorBtn')) { closeToolOpts(); openStyle(); return; }
+  if (e.target.closest('#sizeBtn')) { closeToolOpts(); openStyle(); return; }
+});
+
+$('#selBar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-selact]');
+  if (b) selectionAction(b.dataset.selact);
 });
 
 $('#undoBtn').addEventListener('click', undo);
@@ -2011,7 +2198,7 @@ $('#menuClose').addEventListener('click', closeSheet);
 $('#sheetBackdrop').addEventListener('click', closeSheet);
 $('#styleClose').addEventListener('click', closeStyle);
 $('#styleBackdrop').addEventListener('click', closeStyle);
-$('#addPageBtn').addEventListener('click', () => { closeSheet(); addPage(true); });
+$('#addPageBtn').addEventListener('click', () => { closeSheet(); addPage(true, true); });
 
 titleInput.addEventListener('input', () => {
   const note = cur();
@@ -2171,6 +2358,15 @@ document.addEventListener('selectstart', (e) => {
       Object.assign(S.style.lasso, parsed.lasso || {});
     }
   } catch (e) { /* ignore */ }
+
+  // The first build had one fixed, very thick laser; start from a thin one.
+  if (S.style.laser.size === 22) S.style.laser.size = 7;
+
+  // Ask the browser to keep this notebook's storage permanently (iPadOS evicts
+  // storage of sites that never ask).
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => { /* best effort */ });
+  }
 
   applyTheme(S.theme);
   drawWheel();

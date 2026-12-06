@@ -148,9 +148,18 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .canvas-wrap {
   position: relative; flex: 1; min-height: 0;
   background: var(--canvas-bg);
-  padding: 10px 10px 128px;
+  padding: 10px 10px 12px;
   overflow: hidden;
 }
+
+.sel-bar {
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+  display: flex; gap: 8px; padding: 6px; z-index: 3;
+  background: var(--toolbar); border: 1px solid var(--toolbar-line); border-radius: 14px;
+  box-shadow: var(--shadow); backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+}
+.sel-bar .ov-btn { flex: none; min-width: 96px; padding: 9px 14px; }
 #page { display: block; margin: 0 auto; touch-action: none; background: transparent; box-shadow: 0 10px 34px rgba(30, 24, 14, 0.18); border-radius: 3px; -webkit-user-drag: none; cursor: crosshair; }
 
 .zoom-badge {
@@ -159,7 +168,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   background: rgba(20, 20, 20, 0.62); color: #fff; font-size: 12px; letter-spacing: 0.02em;
 }
 .add-page-cue {
-  position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%) translateY(12px);
+  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(12px);
   padding: 7px 14px; border-radius: 999px; font-size: 13px;
   background: rgba(20, 20, 20, 0.72); color: #fff;
   opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s;
@@ -168,26 +177,41 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* ── Toolbar ─────────────────────────────────────────────── */
 .toolbar {
-  position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(760px, calc(100% - 24px));
+  position: relative; flex: none;
+  margin: 8px auto 8px; z-index: 4;
+  width: min(760px, calc(100% - 16px));
   background: var(--toolbar);
   backdrop-filter: blur(18px) saturate(1.5);
   -webkit-backdrop-filter: blur(18px) saturate(1.5);
   border: 1px solid var(--toolbar-line);
-  border-radius: 20px; box-shadow: var(--shadow);
-  padding: 7px 9px; z-index: 4;
+  border-radius: 20px; box-shadow: 0 8px 22px rgba(30, 24, 14, 0.14);
+  padding: 6px 8px;
 }
-.tbar-row { display: flex; align-items: center; gap: 4px; }
-.tool-opts { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--toolbar-line); min-height: 0; }
-.tool-opts:empty { display: none; }
+.tbar-row { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
+.tool-opts {
+  position: absolute; left: 0; right: 0; top: calc(100% + 8px);
+  display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; z-index: 6;
+  background: var(--toolbar); border: 1px solid var(--toolbar-line); border-radius: 16px;
+  box-shadow: var(--shadow); backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+}
+.tool-opts.open { display: flex; }
+.tool-opts .slider-row { flex: 1 1 190px; }
+.opt-btn {
+  padding: 9px 14px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--card); color: var(--ink); font: 500 13.5px/1 inherit; cursor: pointer;
+}
 .divider { width: 1px; height: 26px; background: var(--line); margin: 0 5px; }
 
 .tool {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; border: 0; border-radius: 13px;
+  width: 46px; height: 46px; border: 0; border-radius: 13px;
   background: transparent; color: var(--ink-soft); cursor: pointer;
 }
+/* Solid, high-resolution tool glyphs (vector, so they never pixelate) */
+.tool svg { width: 25px; height: 25px; fill: currentColor; stroke: none; }
+.tool svg .stroke { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 .tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .tool:active { transform: scale(0.96); }
 
@@ -361,7 +385,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ── Hint toast ──────────────────────────────────────────── */
 .hint {
-  position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom));
+  position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom));
   transform: translateX(-50%) translateY(8px);
   max-width: min(520px, calc(100vw - 40px));
   padding: 11px 16px; border-radius: 14px;

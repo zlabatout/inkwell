@@ -81,29 +81,23 @@
       </div>
     </header>
 
-    <div id="canvasWrap" class="canvas-wrap">
-      <canvas id="page" aria-label="Note pages"></canvas>
-      <div id="addPageCue" class="add-page-cue" aria-hidden="true">↑ Pull up for a new page</div>
-      <div id="zoomBadge" class="zoom-badge" hidden>100%</div>
-    </div>
-
     <!-- ── Toolbar ─────────────────────────────────────────── -->
     <div id="toolbar" class="toolbar" role="toolbar" aria-label="Drawing tools">
       <div class="tbar-row">
         <button class="tool" data-tool="pen" type="button" aria-pressed="true" aria-label="Pen">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l3.6-.9L20 6.7a2.1 2.1 0 0 0-3-3L5.4 15.9l-.9 3.6z"/><path d="M13.8 6.2l3.9 3.9"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M9.7 3.8h4.6c1.1 0 1.9.8 1.9 1.9v8.1H7.8V5.7c0-1.1.8-1.9 1.9-1.9z"/><path fill-rule="evenodd" d="M7.8 13.8h8.4l-3.1 7.6h-2.2zM11.5 14.6h1l-.2 5.4h-.6z"/></g></svg>
         </button>
         <button class="tool" data-tool="highlighter" type="button" aria-pressed="false" aria-label="Highlighter">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 15.5l-1.2 4 4-1.2 8.4-8.4-2.8-2.8-8.4 8.4z"/><path d="M13.6 4.6l2.9 2.9"/><path d="M4 21h6"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(38 12 12)"><path d="M9 3.2h6c1.2 0 2.1.9 2.1 2.1v6.8H6.9V5.3C6.9 4.1 7.8 3.2 9 3.2z"/><path d="M7.9 12.9h8.2v2.3c0 .7-.5 1.2-1.2 1.2H9.1c-.7 0-1.2-.5-1.2-1.2z"/><path d="M9.7 16.9h4.6l-1.1 4.4h-2.4z"/></g></svg>
         </button>
         <button class="tool" data-tool="eraser" type="button" aria-pressed="false" aria-label="Eraser">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 17.4L4.3 14a1.7 1.7 0 0 1 0-2.4l7.3-7.3a1.7 1.7 0 0 1 2.4 0l3.9 3.9a1.7 1.7 0 0 1 0 2.4l-6.9 6.9z"/><path d="M9.4 8.6l6.1 6.1"/><path d="M8 20h12"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-34 12 12)"><path d="M8.5 3.4h7c1 0 1.8.8 1.8 1.8v6.6H6.7V5.2c0-1 .8-1.8 1.8-1.8z"/><path d="M6.7 13.6h10.6v4.9c0 1-.8 1.8-1.8 1.8h-7c-1 0-1.8-.8-1.8-1.8z"/></g></svg>
         </button>
         <button class="tool" data-tool="laser" type="button" aria-pressed="false" aria-label="Laser pointer">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(42 12 12)"><path fill-rule="evenodd" d="M9.2 3.2h5.6c1.2 0 2.1.9 2.1 2.1v7.1H7.1V5.3c0-1.2.9-2.1 2.1-2.1zm2.8 3.1a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/><path d="M10.7 12.9h2.6v4.3h-2.6z"/></g><path class="stroke" d="M5.6 19.4l2.9-2.9"/><path d="M5 14.4l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/></svg>
         </button>
         <button class="tool" data-tool="lasso" type="button" aria-pressed="false" aria-label="Lasso select">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c4.4 0 8 2.5 8 5.6 0 2.2-1.8 4.1-4.5 5"/><path d="M12 4C7.6 4 4 6.5 4 9.6c0 2.4 2 4.4 5 5.2"/><path d="M9.5 18.5c.8.6 1.8 1 2.5 1.5-.9.1-2 .3-3 .9"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stroke" d="M13.2 3.9c4.3 0 7.6 2.4 7.6 5.3 0 3-3.4 5.4-7.6 5.4-1.1 0-2.2-.1-3.2-.4"/><circle class="stroke" cx="8.9" cy="14.3" r="2.5"/><path class="stroke" d="M8.9 16.8c0 2.2 1 3.1 2.8 3.4"/></svg>
         </button>
 
         <div class="divider"></div>
@@ -125,8 +119,18 @@
         </button>
       </div>
 
-      <!-- contextual row, rebuilt per tool -->
-      <div id="toolOpts" class="tbar-row tool-opts"></div>
+      <!-- Tool options: opened by tapping the tool that is already selected -->
+      <div id="toolOpts" class="tool-opts" aria-live="polite"></div>
+    </div>
+
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="page" aria-label="Note pages"></canvas>
+      <div id="selBar" class="sel-bar hidden" hidden>
+        <button class="ov-btn" data-selact="dup" type="button">Duplicate</button>
+        <button class="ov-btn danger" data-selact="del" type="button">Delete</button>
+      </div>
+      <div id="addPageCue" class="add-page-cue" aria-hidden="true">↑ Pull up for a new page</div>
+      <div id="zoomBadge" class="zoom-badge" hidden>100%</div>
     </div>
   </section>
 
